@@ -1,0 +1,122 @@
+{% extends 'core/base.html' %}
+{% block content %}
+    <h1>Welcome, {{ user.username }}</h1>
+    {% if not has_payment %}
+        <p>Please complete a payment of ৳100 to upload files.</p>
+        <button class="btn btn-primary" onclick="initiatePayment()">Make Payment</button>
+    {% else %}
+        <h2>Upload File</h2>
+        <form method="post" enctype="multipart/form-data" action="{% url 'file_upload' %}">
+            {% csrf_token %}
+            <input type="file" name="file" accept=".txt,.docx" required>
+            <button type="submit" class="btn btn-primary">Upload</button>
+        </form>
+    {% endif %}
+
+    <h2 class="mt-4">Your Files</h2>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Filename</th>
+                <th>Upload Time</th>
+                <th>Status</th>
+                <th>Word Count</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for file in files %}
+                <tr>
+                    <td>{{ file.filename }}</td>
+                    <td>{{ file.upload_time }}</td>
+                    <td>{{ file.status }}</td>
+                    <td>{{ file.word_count|default:"Processing" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4">No files uploaded yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 class="mt-4">Activity Log</h2>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Action</th>
+                <th>Metadata</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for activity in activities %}
+                <tr>
+                    <td>{{ activity.action }}</td>
+                    <td>{{ activity.metadata }}</td>
+                    <td>{{ activity.timestamp }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="3">No activity yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 class="mt-4">Payment History</h2>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Transaction ID</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for transaction in transactions %}
+                <tr>
+                    <td>{{ transaction.transaction_id }}</td>
+                    <td>{{ transaction.amount }}</td>
+                    <td>{{ transaction.status }}</td>
+                    <td>{{ transaction.timestamp }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4">No transactions yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        function initiatePayment() {
+            fetch('/api/initiate-payment/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Token {{ request.user.auth_token }}',
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.payment_url) {
+                    window.location.href = data.payment_url;
+                } else {
+                    alert('Payment initiation failed');
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+    </script>
+{% endblock %}
